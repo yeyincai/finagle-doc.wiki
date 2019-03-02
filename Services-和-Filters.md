@@ -45,8 +45,8 @@ trait SimpleFilter[Req, Rep] extends Filter[Req, Rep, Req, Rep]
 ```
 这是一个超时过滤器的完整定义：
 ```java
-import com.twitter.finagle.{Service, SimpleFilter}
-import com.twitter.util.{Duration, Future, Timer}
+import com.twitter.finagle.{Service,SimpleFilter}
+import com.twitter.util.{Duration,Future,Timer}
 
 class TimeoutFilter[Req, Rep](timeout: Duration, timer: Timer)
   extends SimpleFilter[Req, Rep] {
@@ -58,3 +58,37 @@ class TimeoutFilter[Req, Rep](timeout: Duration, timer: Timer)
 }
 ```
 Filter将获得一个请求以及过滤器链中的下一个服务。 然后它调度此请求，对返回的Future应用超时 -  within是Future上的一个方法，它应用给定的超时，如果未能在给定的截止日期内完成，则会因超时异常而失败。
+
+### 编写一个Filter和Service
+Filter和Service由andThen方法组成。 例如，提供具有超时行为的服务：
+```java
+import com.twitter.finagle.Service
+import com.twitter.finagle.http
+
+val service: Service[http.Request, http.Response] = ...
+val timeoutFilter = new TimeoutFilter[http.Request, http.Response](...)
+
+val serviceWithTimeout: Service[http.Request, http.Response] =
+  timeoutFilter.andThen(service)
+```
+将Filter应用到Service并且创建一个Service，其请求首先通过timeoutFilter进行过滤。
+
+我们也可以编写一个filters 并且由andThen组成，比如
+```java
+import com.twitter.finagle.Filter
+import com.twitter.finagle.service.RetryFilter
+
+def retry[Req, Rep]: RetryFilter[Req, Rep] = ???
+def retryWithTimeoutFilter[Req, Rep]: Filter[Req, Rep, Req, Rep] =
+  retry[Req, Rep].andThen(new TimeoutFilter[Req, Rep](...))
+```
+分发的请求会首先到retryFilter 然后到TimeoutFilter
+
+### ServiceFactory
+在某些模块中，考虑获取Service的过程非常重要。例如，连接池需要在服务获取阶段发挥重要作用。出于这个原因，引出ServiceFactory。它生成可以分派请求的服务。其定义：
+```java
+abstract class ServiceFactory[-Req, +Rep]
+  extends (ClientConnection => Future[Service[Req, Rep]])
+```
+在内部，Finagle大量使用它。在Finagle的客户端和服务器堆栈中，模块被提升到ServiceFactories中，然后使用上述组合器组成。
+
