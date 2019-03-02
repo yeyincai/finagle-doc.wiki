@@ -6,7 +6,8 @@
 
    Finagle 部分遵循Futures，解释Finagle中使用的并发编程模型背后的重要思想。
    
-   Finagle 包含的内容有：* 并发编程与Futures
+   Finagle 包含的内容有：
+* 并发编程与Futures
 * 服务与过滤器
 * 配置
 * 服务端
