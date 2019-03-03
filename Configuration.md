@@ -24,3 +24,34 @@ val client = Http.client
 ```
 > 注意
 专家级API需要深入了解Finagle内部，除非您确定自己正在做什么或者相应的配置尚未通过带前缀的方法公开，否则建议您避免使用它。
+
+### Feature Toggles
+Feature Toggles是用于修改系统行为的常用机制。 有关背景信息，请参阅此主题的详细讨论。 正如在Finagle中实现的那样，它们在库和服务所有者之间提供了良好的控制平衡，使库所有者能够以测量和控制的方式部署功能。
+
+用法
+
+如果切换位于请求路径上，则建议将其存储在成员变量中，以避免在公共路径上产生不必要的开销。 如果仅在启动时使用Toggle，则这是不必要的。
+下面是一个示例Filter，它在请求路径上使用了Toggle：
+````java
+package com.example.service
+
+import com.twitter.finagle.{Service, SimpleFilter}
+import com.twitter.finagle.http.{Request, Response}
+import com.twitter.finagle.toggle.{Toggle, ToggleMap}
+import com.twitter.finagle.util.Rng
+
+class ExampleFilter(
+    toggleMap: ToggleMap,
+    newBackend: Service[Request, Response])
+  extends SimpleFilter[Request, Response] {
+
+  private[this] val useNewBackend: Toggle[Int] = toggleMap("com.example.service.UseNewBackend")
+
+  def apply(req: Request, service: Service[Request, Response]): Future[Response] = {
+    if (useNewBackend(Rng.threadLocal.nextInt()))
+      newBackend(req)
+    else
+      service(req)
+  }
+}
+````
