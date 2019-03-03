@@ -35,9 +35,9 @@ Feature Toggles是用于修改系统行为的常用机制。 有关背景信息�
 ````java
 package com.example.service
 
-import com.twitter.finagle.{Service, SimpleFilter}
-import com.twitter.finagle.http.{Request, Response}
-import com.twitter.finagle.toggle.{Toggle, ToggleMap}
+import com.twitter.finagle.{Service,SimpleFilter}
+import com.twitter.finagle.http.{Request,Response}
+import com.twitter.finagle.toggle.{Toggle,ToggleMap}
 import com.twitter.finagle.util.Rng
 
 class ExampleFilter(
@@ -55,3 +55,40 @@ class ExampleFilter(
   }
 }
 ````
+> 请注意，我们将ToggleMap传递给构造函数，通常这将是通过StandardToggleMap.apply（“com.example.service”，com.twitter.finagle.stats.DefaultStatsReceiver）创建的实例。 这允许通过使用ToggleMap.On或ToggleMap.Off控制是否启用Toggle来测试代码。 这也可以通过将Toggle传递给构造函数然后在测试中使用Toggle.on或Toggle.off来实现。
+
+### 可调参数
+可调参数是服务所有者在运行时动态更改客户端和服务器的配置参数的机制。
+
+概念
+可调参数就像一个Function0; 它在应用时产生一个值。 动态配置有助于在运行时跨调用更改此值。
+
+通过TunableMap访问可调参数，其中包含给定id的所有可调参数（id是用于区分TunableMaps的键;每个客户端可能具有用于配置的单独的TunableMap，并且id可能是客户端标签）。
+
+用法
+使用StandardTunableMap.apply（“myId”）通过StandardTunableMap访问给定id的TunableMap。 返回的映射组成内存，服务加载的配置和本地文件。
+
+以下是使用Tunable在HTTP客户端上配置TimeoutFilter的示例：
+```java
+package com.example.service
+
+import com.twitter.finagle.Http
+import com.twitter.finagle.tunable.StandardTunableMap
+import com.twitter.util.Duration
+import com.twitter.util.tunable.{Tunable, TunableMap}
+
+val clientId = "exampleClient"
+val timeoutTunableId = "com.example.service.Timeout"
+
+val tunables: TunableMap = StandardTunableMap(clientId)
+val timeoutTunable: Tunable[Duration] =
+  tunables(TunableMap.Key[Duration](timeoutTunableId))
+
+val client = Http.client
+  .withLabel(clientId)
+  .withRequestTimeout(timeoutTunable)
+  .newService("localhost:10000")
+````
+
+组态
+给定Tunable的值是按顺序组合内存，服务加载配置和本地文件的结果。如果配置不存在，则使用下一个配置中的值。
